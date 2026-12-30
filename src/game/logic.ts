@@ -349,7 +349,7 @@ export function pointsFromPlay( placedTile: PlacedTile, coord: Coordinate, gameB
   // Determine if placedBlock completes a bridge (40 points per bridge)
   // Assuming all previous moves were legal, you only need to check
   // if matching one edge of a placedBlock with the point DIRECTLY OPPOSITE
-  // (There seem to be other definitions of a bridge, but this is my interpretation.)
+  // (Published rules can be read to include tiles touching the point at an angle. We don't count those.)
   // Don't allow players to score bonus points for bridge if scoring for hex
   if( hexagons === 0 ) {
     if( placedTile.orientation === 'up' ) {

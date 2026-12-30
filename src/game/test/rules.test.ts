@@ -119,6 +119,10 @@ describe('bonus points', () => {
     expect(score([0, 0], [[0, -1], [0, 1]])).toEqual([40, 0, true]);
     expect(score([0, 1], [[0, 2], [0, 0]])).toEqual([40, 0, true]);
   });
+  test('a tile touching the opposite point at an angle does not make a bridge', () => {
+    expect(score([0, 0], [[0, -1], [-1, 1]])).toEqual([0, 0, false]);
+    expect(score([0, 1], [[0, 2], [1, 0]])).toEqual([0, 0, false]);
+  });
   test('an ordinary placement has no bonus', () => {
     expect(score([0, 0], [[0, -1]])).toEqual([0, 0, false]);
   });
