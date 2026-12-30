@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { initializeNewGameHistory, simulateOneAction } from '../game/generator.ts';
+import { appendAction, initializeNewGameHistory, seatPlayers, simulateOneAction } from '../game/generator.ts';
 import { replayHistory } from '../game/history.ts';
 import { MAX_DRAW, pointsFromPlay } from '../game/logic.ts';
 import { Action, FirebaseGameData, GameHistory, GameState, NewTile } from '../game/types.ts';
@@ -60,9 +60,16 @@ export function RootDisplay(props: {
   }
   const gameState = replayHistory(gameHistory);
 
+  // A new game can start while a tile from the last one is still selected, so only use it if it's in hand
+  const selectedTile = tileInHand && gameState.hands[playerIndex]?.find(tile => tile.id === tileInHand.id);
+
   function startNewGame() {    
-    const newGameHistory = initializeNewGameHistory(gameData);
-    setGameHistory(newGameHistory, true);
+    const seatedGameData = seatPlayers(gameData);
+    firebaseSaveGameData({
+      ...seatedGameData,
+      gameHistory: initializeNewGameHistory(seatedGameData),
+      gameInProgress: true,
+    });
     clearTilesFromLocalStorage();
   }
 
@@ -75,12 +82,8 @@ export function RootDisplay(props: {
 
   function pushAction(action: Action) {
     if (action.actionType !== 'end' || !gameHistory.actions.some(a => a.actionType === 'end')) {
-      const updatedGameHistory = {
-        startingDeck: gameData.gameHistory.startingDeck,
-        actions: gameData.gameHistory.actions.concat(action),
-      };
-
-      const updatedGameInProgress = action.actionType !== 'end';
+      const updatedGameHistory = appendAction(gameData.gameHistory, action);
+      const updatedGameInProgress = updatedGameHistory.actions[updatedGameHistory.actions.length - 1].actionType !== 'end';
       setGameHistory(updatedGameHistory, updatedGameInProgress);
     }
   }
@@ -88,8 +91,7 @@ export function RootDisplay(props: {
   // Automate computer plays every 500ms
   useEffect(() => {
     if (gameData.gameInProgress) {
-      const activePlayerName = gameState.playerNames[gameState.activePlayer];
-      if (activePlayerName.startsWith("Computer")) {
+      if (gameState.isComputer[gameState.activePlayer]) {
         const timer = setTimeout(() => {
           takeStep();
         }, 500);
@@ -97,18 +99,6 @@ export function RootDisplay(props: {
       }
     }
   }, [gameData.gameInProgress, gameHistory.actions]);
-
-  // Check if gameIsOver after every play
-  // useEffect(() => {
-  //   const gameIsOver = isGameOver(gameState);
-  //   if (gameIsOver) {
-  //     const updatedGameHistory = {
-  //       ...gameHistory,
-  //       action: [...gameHistory.actions, {actionType: 'end'}],
-  //     };
-  //     setGameHistory(updatedGameHistory, false);
-  //   }
-  // }, [gameState]);
 
   // Determine the button label and onClick handler based on the game state
   function getButtonLabel(gameState: GameState) {
@@ -175,9 +165,9 @@ export function RootDisplay(props: {
       const points = pointsFromPlay(lastAction.tilePlayed, lastAction.coord, gameState.gameBoard);
       if (numberOfActions !== gameHistory.actions.length) {
         if (points[1]) {
-          replaySound(bridgeSoundRef.current);
-        } else if (points[2]) {
           replaySound(hexagonSoundRef.current);
+        } else if (points[2]) {
+          replaySound(bridgeSoundRef.current);
         }
         setNumberOfActions(gameHistory.actions.length);
       }
@@ -269,7 +259,7 @@ export function RootDisplay(props: {
         <CopyToClipboard toCopy={gameData.gameID}/>
         <GameBoardView 
           gameState={gameState}
-          tileInHand={tileInHand}
+          tileInHand={selectedTile}
           setTileInHand={setTileInHand}
           pushAction={pushAction}
           isActivePlayer={gameState.activePlayer === playerIndex}
@@ -280,7 +270,7 @@ export function RootDisplay(props: {
           <DisplayHand 
               playerIndex={playerIndex}
               gameState={gameState} 
-              tileInHand={tileInHand}
+              tileInHand={selectedTile}
               setTileInHand={setTileInHand}
               soundEffectsEnabled={soundEffectsEnabled}
           />

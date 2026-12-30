@@ -130,8 +130,9 @@ export function HowToPlayPopup(props: {
               <p>When a player can place a tile that completes a closed hexagonal shape (i.e. the 6th piece & all 3 numbers match), that player receives a bonus of 50 points
               plus the regular score for a legally placed tile, less any penalty if pieces have been drawn. If a player completes two hexagons in one move the player
               receives a 100 point bonus.</p>
-              <p>Bridges are made by matching one side of the tile and the point opposite. If a bridge is completed or a tile is added to a bridge, that player receives a 40-
-              point bonus in addition to the tile's points, less any penalty if pieces have been drawn.</p>
+              <p>A bridge is made by matching one side of the tile while the point opposite that side meets another tile sitting straight across from it.
+              Tiles that touch the point from an angle do not count. Completing a bridge earns a 40-point bonus in addition to the tile's points, less any penalty if
+              pieces have been drawn. A tile that completes a hexagon earns only the hexagon bonus.</p>
               <div className="gallery">
                 <div className="gallery-caption">Bonus placement examples</div>
                 <div className="gallery-items">
@@ -155,17 +156,6 @@ export function HowToPlayPopup(props: {
                     </div>
                     <div className="gallery-item-text">
                       The completion of the bridge with the 1-4-4 tile scores 1+4+4 + 40 (bonus) = 49 points in total. Note how the corner value 1 must match the adjacent corners.
-                    </div>
-                  </div>
-                  <div className="gallery-item">
-                    <div className="gallery-item-thumb">
-                      <img
-                        src="//upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Triominoes_placement_example_05.svg/200px-Triominoes_placement_example_05.svg.png"
-                        alt="The completion of the bridge with the 1-2-5 tile scored 1+2+5+40 = 48 points. The bridge was then augmented with the 1-1-5 tile, which scored 1+1+5+40 = 47 points, as that player was required to match two adjacent sides."
-                      />
-                    </div>
-                    <div className="gallery-item-text">
-                      The completion of the bridge with the 1-2-5 tile scored 1+2+5+40 = 48 points. The bridge was then augmented with the 1-1-5 tile, which scored 1+1+5+40 = 47 points, as that player was required to match two adjacent sides.
                     </div>
                   </div>
                 </div>

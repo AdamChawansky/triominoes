@@ -53,17 +53,17 @@ function App() {
     const firebaseGameData = await firebaseGetGameData(gameID);
     if( firebaseGameData ) {
       setInitialGameData(firebaseGameData);
-      setGameStatus('enterRoom');
     } else {
       console.log("Invalid game ID");
-      setGameStatus('landing');
     }
+    return firebaseGameData;
   } 
 
   useEffect(() => {
     if( gameIDFromURL ) {
-      fetchGameData(gameIDFromURL).then(() => {
-        if( initialGameData && initialGameData.players.some(player => player.localPlayerID === playerID)) {
+      fetchGameData(gameIDFromURL).then((fetchedGameData) => {
+        // Returning players go straight back to their seat
+        if( fetchedGameData && fetchedGameData.players.some(player => player.localPlayerID === playerID)) {
           setGameStatus('enterRoom');
         } else {
           setGameStatus('joinGame');
