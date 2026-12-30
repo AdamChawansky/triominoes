@@ -158,7 +158,6 @@ export function HowToPlayPopup(props: {
                       The completion of the bridge with the 1-4-4 tile scores 1+4+4 + 40 (bonus) = 49 points in total. Note how the corner value 1 must match the adjacent corners.
                     </div>
                   </div>
-                  </div>
                 </div>
               </div>
 
