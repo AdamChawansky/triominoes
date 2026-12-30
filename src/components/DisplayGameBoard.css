@@ -2,6 +2,21 @@
 .game-board {
   position: relative;
   flex: 1;
+  min-height: 0;
+  overflow: hidden; /* Never let tiles cover the buttons or the hand */
+}
+/* Holds the tiles at full size, then gets moved and zoomed as a whole to fit the board */
+.game-board-tiles {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  transform-origin: 0 0;
+  transition: transform 0.3s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-board-tiles {
+    transition: none;
+  }
 }
 .game-board .tile-container {
  /* adjust the height:width ratio to maintain equilateral triangle ratio */
@@ -124,7 +139,7 @@
 
 /* Mobile phone styling essentially 50% size of desktop version */
 /* Need separate tablet styling */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) {
   .game-board .tile-container,
   .game-board .tile-container-inverted {
     width: 60px;

@@ -60,7 +60,7 @@
 
 
 /* In general, mobile styling is just 50% of normal desktop sizing */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) {
   .tile-in-hand {
     width: 60px;
     height: 51.96px; /* adjust the height to maintain equilateral triangle ratio */
