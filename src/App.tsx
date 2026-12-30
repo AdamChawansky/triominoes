@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import './App.css';
+import { ComputerLevelSelect } from './components/ComputerLevelSelect';
 import { RootDisplay } from './components/RootDisplay';
+import { DEFAULT_COMPUTER_LEVEL } from './game/computer';
 import { FirebaseGameData, QueryParam } from './game/types';
 import { firebaseGetGameData, firebaseSaveGameData } from './online/firebaseApi';
 
@@ -43,6 +45,7 @@ function App() {
   let gameIDFromURL = searchParams.get(QueryParam.gameID);
 
   const [numPlayers, setNumPlayers] = useState<number | undefined>();
+  const [computerLevel, setComputerLevel] = useState(DEFAULT_COMPUTER_LEVEL);
   const [playerName, setPlayerName] = useState('');
   const [gameID, setGameID] = useState(gameIDFromURL || '');
   const [gameStatus, setGameStatus] = useState<'landing' | 'newGame' | 'joinGame' | 'enterRoom'>(gameIDFromURL ? 'joinGame' : 'landing');
@@ -111,6 +114,7 @@ function App() {
           playerType: 'human',
         }],
         gameInProgress: false,
+        computerLevel: computerLevel,
         messageHistory: { messages: [] },
       };
       
@@ -222,6 +226,9 @@ function App() {
           </select>
         </label>
         <br />
+        {numPlayers !== undefined && numPlayers > 1 && (
+          <ComputerLevelSelect level={computerLevel} onChange={setComputerLevel}/>
+        )}
         <label>
           Player Name: 
           <input

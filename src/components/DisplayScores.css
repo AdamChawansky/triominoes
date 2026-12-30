@@ -56,8 +56,15 @@
   font-weight: bold;
 }
 
+.player-level {
+  margin-left: 6px;
+  font-size: 0.8em;
+  font-weight: normal;
+  color: #555;
+}
+
 .player-score {
-  flex: 1; 
+  white-space: nowrap;
   text-align: right;
 }
 

@@ -1,3 +1,4 @@
+import { DEFAULT_COMPUTER_LEVEL } from "./computer";
 import { permuteTile } from "./generator";
 import { determineFirstPlay, pointsFromPlay, searchForMoves, tileValue } from "./logic";
 import { COMPUTER_ID, GameBoard, GameHistory, GameState, NewTile } from "./types";
@@ -12,6 +13,7 @@ export function replayHistory(gameHistory: GameHistory): GameState {
     gameBoard: gameBoard,
     playerNames: [],
     isComputer: [],
+    computerLevels: [],
     hands: hands,
     scores: scores,
     drawPile: [...gameHistory.startingDeck],
@@ -28,6 +30,9 @@ export function replayHistory(gameHistory: GameHistory): GameState {
     if(action.actionType === 'add-player') {
       gameState.playerNames.push(action.playerName);
       gameState.isComputer.push(action.playerID === COMPUTER_ID);
+      gameState.computerLevels.push(
+        action.playerID === COMPUTER_ID ? action.computerLevel ?? DEFAULT_COMPUTER_LEVEL : undefined
+      );
       gameState.hands.push([]); // Initialize empty hand
       gameState.scores.push(0); // Initialize score
     } else if(action.actionType === 'play') {

@@ -6,6 +6,8 @@ export const QueryParam = {
 // The playerID given to computer players
 export const COMPUTER_ID = 'null';
 
+export type ComputerLevel = 'easy' | 'medium' | 'hard' | 'expert';
+
 export interface FirebaseGameData {
   gameID: string;
   numPlayers: number;
@@ -16,6 +18,7 @@ export interface FirebaseGameData {
     playerType: 'human' | 'computer' | 'spectator';
   }[];
   gameInProgress: boolean;
+  computerLevel?: ComputerLevel; // for the next game that starts. Older games don't have one.
   messageHistory: MessageHistory;
 }
 
@@ -61,6 +64,7 @@ export type GameState = {
   gameBoard: GameBoard;
   playerNames: string[];
   isComputer: boolean[];
+  computerLevels: (ComputerLevel | undefined)[]; // undefined for people
   hands: NewTile[][];
   scores: number[];
   drawPile: NewTile[];
@@ -88,6 +92,7 @@ export type AddPlayerAction = {
   actionType: 'add-player';
   playerName: string;
   playerID: string; // the UUID we generate in App.tsx, or COMPUTER_ID
+  computerLevel?: ComputerLevel; // only for computers
 }
 
 export type PlayAction = {
