@@ -11,7 +11,6 @@ Homework:
 --> how is it different between GameState and FirebaseGameData?
 
 KNOWN BUGS:
-- Reverted gameIsOver code because it wasn't triggering re-render...
 
 
 FOR LATER:
@@ -28,8 +27,8 @@ FOR LATER:
 End states:
   1) A player plays their last tile (any hand[i] === 0)
      That player earns 25 points + the total points of everyone else's tiles
-  2) The drawPile is empty and all players pass, meaning no more moves possible.
-     Each player loses points equal to sum of their own tiles
+  2) All players pass in a row, and the drawPile is empty or no one holds a tile that fits.
+     The player with the lowest hand earns the difference between their hand and each other hand
 
 <------------------------ BROKEN ZOOM IN/OUT CODE ------------------------>
 

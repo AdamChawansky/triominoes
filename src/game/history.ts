@@ -1,6 +1,6 @@
 import { permuteTile } from "./generator";
-import { determineFirstPlay, pointsFromPlay } from "./logic";
-import { GameBoard, GameHistory, GameState, NewTile } from "./types";
+import { determineFirstPlay, pointsFromPlay, searchForMoves, tileValue } from "./logic";
+import { COMPUTER_ID, GameBoard, GameHistory, GameState, NewTile } from "./types";
 import { toKey } from "./util";
 
 export function replayHistory(gameHistory: GameHistory): GameState {
@@ -11,6 +11,7 @@ export function replayHistory(gameHistory: GameHistory): GameState {
   const gameState: GameState = {
     gameBoard: gameBoard,
     playerNames: [],
+    isComputer: [],
     hands: hands,
     scores: scores,
     drawPile: [...gameHistory.startingDeck],
@@ -26,12 +27,17 @@ export function replayHistory(gameHistory: GameHistory): GameState {
   gameHistory.actions.forEach((action) => {
     if(action.actionType === 'add-player') {
       gameState.playerNames.push(action.playerName);
+      gameState.isComputer.push(action.playerID === COMPUTER_ID);
       gameState.hands.push([]); // Initialize empty hand
       gameState.scores.push(0); // Initialize score
     } else if(action.actionType === 'play') {
-      gameState.gameBoard.set(toKey(action.coord), action.tilePlayed);
-
       const index = gameState.hands[action.playerIndex].findIndex(tile => tile.id === action.tilePlayed.newTileID);
+      if (index === -1) {
+        console.log("Can't play a tile that isn't in the player's hand.");
+        return;
+      }
+
+      gameState.gameBoard.set(toKey(action.coord), action.tilePlayed);
       gameState.hands[action.playerIndex].splice(index, 1);
 
       const pointsForTurn = pointsFromPlay(action.tilePlayed, action.coord, gameState.gameBoard);
@@ -40,7 +46,9 @@ export function replayHistory(gameHistory: GameHistory): GameState {
       gameState.lastPlay = action.coord;
 
       const hexagonOrBridge =
-        pointsForTurn[1]
+        pointsForTurn[1] > 1
+          ? ` ${pointsForTurn[1]} hexagons!`
+          : pointsForTurn[1] === 1
           ? " Hexagon!"
           : pointsForTurn[2]
           ? " Bridge!"
@@ -88,7 +96,7 @@ export function replayHistory(gameHistory: GameHistory): GameState {
 
       let pointsForTurn = tilePlayed.numbers.reduce((acc, value) => acc + value, 0);
       if (pointsForTurn === 0) {
-        pointsForTurn += 30; // 30 points for starting with (0,0,0)
+        pointsForTurn += 40; // 40 points for starting with (0,0,0)
       } else if (tilePlayed.numbers[0] === tilePlayed.numbers[1] && tilePlayed.numbers[1] === tilePlayed.numbers[2]) {
         pointsForTurn += 10; // 10 bonus points for starting with a triple
       }
@@ -108,14 +116,10 @@ export function replayHistory(gameHistory: GameHistory): GameState {
       gameStarted = true;
     } else if(action.actionType === 'end') {
       // Find total remaining points in each player's hand
-      let remainingPointsInHand: number[] = [];
+      const remainingPointsInHand: number[] = [];
       let playerWithNoTilesRemaining: number = -1;
       for (let i = 0; i < gameState.hands.length; i++) {
-        let handValue = 0;
-        for (const tile of gameState.hands[i]) {
-          handValue += tile.numbers.reduce((sum, num) => sum + num, 0);
-        }
-        remainingPointsInHand.push(handValue);
+        remainingPointsInHand.push(gameState.hands[i].reduce((sum, tile) => sum + tileValue(tile), 0));
 
         // Make a note if anyone went out
         if (gameState.hands[i].length === 0) {
@@ -131,17 +135,21 @@ export function replayHistory(gameHistory: GameHistory): GameState {
       } else {
         // If no one went out, player(s) with lowest total value hand gain the value in excess of their hand from each other player 
         const lowestPointHand = Math.min(...remainingPointsInHand);
+        const bonusPoints = remainingPointsInHand.reduce((sum, points) => sum + points - lowestPointHand, 0);
+        gameState.gameLog.push(`No one can play.`);
         for (let i = 0; i < gameState.scores.length; i++) {
-          for (let j = 0; j < gameState.scores.length; j++) {
-            gameState.scores[i] += Math.max(0, remainingPointsInHand[j] - lowestPointHand);
+          if (remainingPointsInHand[i] === lowestPointHand && bonusPoints > 0) {
+            gameState.scores[i] += bonusPoints;
+            gameState.gameLog.push(`${gameState.playerNames[i]} has the lowest hand and gains ${bonusPoints} bonus points.`);
           }
         }
       }
 
       // FOR LATER: Games should persist across multiple rounds and only end when one player breaks the total score.
       // Traditionally this is 400 points, but there should be an option at setup for how many points to play to.
-      const winner: number = gameState.scores.indexOf(Math.max(...gameState.scores));
-      gameState.gameLog.push(`Game over. ${gameState.playerNames[winner]} wins!`);
+      const highestScore = Math.max(...gameState.scores);
+      const winners = gameState.playerNames.filter((_, i) => gameState.scores[i] === highestScore);
+      gameState.gameLog.push(`Game over. ${winners.join(' and ')} ${winners.length > 1 ? 'tie' : 'wins'}!`);
       gameState.activePlayer = -1; // Deactivate active-player.gif
     }
     else {
@@ -152,14 +160,18 @@ export function replayHistory(gameHistory: GameHistory): GameState {
   return gameState;
 }
 
-export function isGameOver(gameState: GameState): Boolean {
-  // Check if anyone's hand is empty
-  let isEmpty: Boolean = false;
-  for (let i = 0; i < gameState.hands.length; i++) {
-    if (gameState.hands[i].length === 0) {
-      isEmpty = true;
-    }
+// The round is over when someone has gone out, or when every player has passed in a row and
+// either there is nothing left to draw or no one holds a tile that fits.
+// A solo game keeps going until the draw pile is empty, since otherwise most would end after a few turns.
+export function isGameOver(gameState: GameState): boolean {
+  if (gameState.hands.some(hand => hand.length === 0)) {
+    return true;
   }
-  
-  return isEmpty || (gameState.consecutivePasses === gameState.playerNames.length && gameState.drawPile.length === 0);
+
+  const everyonePassed = gameState.consecutivePasses >= gameState.playerNames.length;
+  const isSolo = gameState.playerNames.length === 1;
+  return everyonePassed && (
+    gameState.drawPile.length === 0 ||
+    !isSolo && gameState.hands.every(hand => searchForMoves(hand, gameState.gameBoard).length === 0)
+  );
 }

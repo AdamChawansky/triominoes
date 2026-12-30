@@ -6,6 +6,7 @@ export const MAX_DRAW = 3;
 
 // Look through all hands for the "proper" first play following this order:
 //   (5,5,5) --> (4,4,4) --> (3,3,3) --> (2,2,2) --> (1,1,1) --> (0,0,0) --> highest sum
+//   If players tie for the highest sum, compare their next highest tiles, and so on
 //   First player earns 10 bonus points if they play a triple, 40 total points for playing (0,0,0)
 export function determineFirstPlay(gameState: GameState): [number, number] {
   const priorities: number[][] = [
@@ -20,30 +21,31 @@ export function determineFirstPlay(gameState: GameState): [number, number] {
   for (const priority of priorities) {
     for (let i = 0; i < gameState.hands.length; i++) {
       for (let j = 0; j < gameState.hands[i].length; j++) {
-        if (priority === gameState.hands[i][j].numbers)
+        // Arrays are only === when they are the same object, so compare the numbers instead
+        if (priority.every((n, k) => n === gameState.hands[i][j].numbers[k]))
           return [i, j];
       }
     }
   }
 
-  let maxSum = -1;
-  let startingPlayer = -1;
-  let startingTileIndex = -1;
+  const handSums = gameState.hands.map(hand => hand.map(tileValue));
+  const sortedSums = handSums.map(sums => [...sums].sort((a, b) => b - a));
 
-  for (let i = 0; i < gameState.hands.length; i++) {
-    const hand = gameState.hands[i];
-    for (let j = 0; j < hand.length; j++) {
-      const tile = hand[j];
-      const sum = tile.numbers.reduce((acc, value) => acc + value, 0);
-      if (sum > maxSum) {
-        maxSum = sum;
-        startingPlayer = i;
-        startingTileIndex = j;
-      }
+  let startingPlayer = 0;
+  for (let i = 1; i < sortedSums.length; i++) {
+    const best = sortedSums[startingPlayer];
+    const firstDifference = sortedSums[i].findIndex((sum, k) => sum !== best[k]);
+    if (firstDifference !== -1 && sortedSums[i][firstDifference] > best[firstDifference]) {
+      startingPlayer = i;
     }
   }
 
-  return [startingPlayer, startingTileIndex];
+  return [startingPlayer, handSums[startingPlayer].indexOf(sortedSums[startingPlayer][0])];
+}
+
+// Sum of the three numbers on a tile
+export function tileValue(tile: NewTile): number {
+  return tile.numbers.reduce((sum, num) => sum + num, 0);
 }
 
 // Function to test if tileInHand fits into given space on game board
@@ -266,10 +268,6 @@ export function determineAction( gameState: GameState, playerIndex: number ): Ac
       tilePlayed: potentialMoves[0].placedTile,
       coord: potentialMoves[0].coord,
     };
-  } else if( gameState.consecutivePasses === gameState.playerNames.length ) {
-    return {
-      actionType: 'end',
-    };
   } else {
     if( gameState.drawPile.length > 0 && gameState.tilesDrawnThisTurn < MAX_DRAW ) {
       return {
@@ -287,11 +285,11 @@ export function determineAction( gameState: GameState, playerIndex: number ): Ac
 
 
 // Function to determine points from placing a tile
-// Returns [points, madeHex, madeBridge]
-export function pointsFromPlay( placedTile: PlacedTile, coord: Coordinate, gameBoard: GameBoard ): [number, Boolean, Boolean] {
+// Returns [points, number of hexagons completed, madeBridge]
+export function pointsFromPlay( placedTile: PlacedTile, coord: Coordinate, gameBoard: GameBoard ): [number, number, boolean] {
   let points: number = placedTile.newTileID.split(',').map(Number).reduce((sum, num) => sum + num, 0);
-  let madeHex: Boolean = false;
-  let madeBridge: Boolean = false;
+  let hexagons: number = 0;
+  let madeBridge: boolean = false;
 
   // console.log("Tile points = " + points);
   // Determine if placedBlock completes one of 3 possible hexagons (50 points per hexagon)
@@ -300,51 +298,51 @@ export function pointsFromPlay( placedTile: PlacedTile, coord: Coordinate, gameB
     // Check Up: (x-1,y), (x+1,y), (x-1,y+1), (x,y+1), (x+1,y+1)
     // Check DownLeft: (x-2,y), (x-1,y), (x-2,y-1), (x-1,y-1), (x,y-1)
     // Check DownRight: (x+1,y), (x+2,y), (x,y-1), (x+1,y-1), (x+2,y-1)
-    const hexAbove: Boolean =
+    const hexAbove: boolean =
       gameBoard.has(toKey({ x: coord.x-1, y: coord.y})) &&
       gameBoard.has(toKey({ x: coord.x+1, y: coord.y})) &&
       gameBoard.has(toKey({ x: coord.x-1, y: coord.y+1})) &&
       gameBoard.has(toKey({ x: coord.x,   y: coord.y+1})) &&
       gameBoard.has(toKey({ x: coord.x+1, y: coord.y+1}));
-    const hexDownLeft: Boolean =
+    const hexDownLeft: boolean =
       gameBoard.has(toKey({ x: coord.x-2, y: coord.y})) &&
       gameBoard.has(toKey({ x: coord.x-1, y: coord.y})) &&
       gameBoard.has(toKey({ x: coord.x-2, y: coord.y-1})) &&
       gameBoard.has(toKey({ x: coord.x-1, y: coord.y-1})) &&
       gameBoard.has(toKey({ x: coord.x,   y: coord.y-1}));
-    const hexDownRight: Boolean =
+    const hexDownRight: boolean =
       gameBoard.has(toKey({ x: coord.x+1, y: coord.y})) &&
       gameBoard.has(toKey({ x: coord.x+2, y: coord.y})) &&
       gameBoard.has(toKey({ x: coord.x,   y: coord.y-1})) &&
       gameBoard.has(toKey({ x: coord.x+1, y: coord.y-1})) &&
       gameBoard.has(toKey({ x: coord.x+2, y: coord.y-1}));
 
-    madeHex = hexAbove || hexDownLeft || hexDownRight;
+    hexagons = [hexAbove, hexDownLeft, hexDownRight].filter(Boolean).length;
     // console.log("Hexagons" + hexAbove + hexDownLeft + hexDownRight);
   } else {
     // Check Down: (x-1,y), (x+1,y), (x-1,y-1), (x,y-1), (x+1,y-1)
     // Check UpLeft: (x-2,y), (x-1,y), (x-2,y+1), (x-1,y+1), (x,y+1)
     // Check UpRight: (x+1,y), (x+2,y), (x,y+1), (x+1,y+1), (x+2,y+1)
-    const hexBelow: Boolean =
+    const hexBelow: boolean =
       gameBoard.has(toKey({ x: coord.x-1, y: coord.y})) &&
       gameBoard.has(toKey({ x: coord.x+1, y: coord.y})) &&
       gameBoard.has(toKey({ x: coord.x-1, y: coord.y-1})) &&
       gameBoard.has(toKey({ x: coord.x,   y: coord.y-1})) &&
       gameBoard.has(toKey({ x: coord.x+1, y: coord.y-1}));
-    const hexUpLeft: Boolean =
+    const hexUpLeft: boolean =
       gameBoard.has(toKey({ x: coord.x-2, y: coord.y})) &&
       gameBoard.has(toKey({ x: coord.x-1, y: coord.y})) &&
       gameBoard.has(toKey({ x: coord.x-2, y: coord.y+1})) &&
       gameBoard.has(toKey({ x: coord.x-1, y: coord.y+1})) &&
       gameBoard.has(toKey({ x: coord.x,   y: coord.y+1}));
-    const hexUpRight: Boolean =
+    const hexUpRight: boolean =
       gameBoard.has(toKey({ x: coord.x+1, y: coord.y})) &&
       gameBoard.has(toKey({ x: coord.x+2, y: coord.y})) &&
       gameBoard.has(toKey({ x: coord.x,   y: coord.y+1})) &&
       gameBoard.has(toKey({ x: coord.x+1, y: coord.y+1})) &&
       gameBoard.has(toKey({ x: coord.x+2, y: coord.y+1}));
 
-    madeHex = hexBelow || hexUpLeft ||hexUpRight
+    hexagons = [hexBelow, hexUpLeft, hexUpRight].filter(Boolean).length;
     // console.log("Hexagons" + hexBelow + hexUpLeft + hexUpRight);
   }
 
@@ -353,18 +351,18 @@ export function pointsFromPlay( placedTile: PlacedTile, coord: Coordinate, gameB
   // if matching one edge of a placedBlock with the point DIRECTLY OPPOSITE
   // (There seem to be other definitions of a bridge, but this is my interpretation.)
   // Don't allow players to score bonus points for bridge if scoring for hex
-  if( !madeHex ) {
+  if( hexagons === 0 ) {
     if( placedTile.orientation === 'up' ) {
       // Check Above: (x,y-1) & (x,y+1)
       // Check DownLeft: (x+1,y) & (x-2,y-1)
       // Check DownRight: (x-1,y) & (x+2,y-1)
-      const bridgeAbove: Boolean =
+      const bridgeAbove: boolean =
         gameBoard.has(toKey({ x: coord.x, y: coord.y-1})) &&
         gameBoard.has(toKey({ x: coord.x, y: coord.y+1}));
-      const bridgeDownLeft: Boolean =
+      const bridgeDownLeft: boolean =
         gameBoard.has(toKey({ x: coord.x+1, y: coord.y})) &&
         gameBoard.has(toKey({ x: coord.x-2, y: coord.y-1}));
-      const bridgeDownRight: Boolean =
+      const bridgeDownRight: boolean =
         gameBoard.has(toKey({ x: coord.x-1, y: coord.y})) &&
         gameBoard.has(toKey({ x: coord.x+2, y: coord.y-1}));
 
@@ -374,13 +372,13 @@ export function pointsFromPlay( placedTile: PlacedTile, coord: Coordinate, gameB
       // Check Below: (x,y+1) & (x,y-1)
       // Check UpLeft: (x+1,y) & (x-2,y+1)
       // Check UpRight: (x-1,y) & (x+2,y+1)
-      const bridgeBelow: Boolean =
+      const bridgeBelow: boolean =
         gameBoard.has(toKey({ x: coord.x, y: coord.y+1})) &&
         gameBoard.has(toKey({ x: coord.x, y: coord.y-1}));
-      const bridgeUpLeft: Boolean =
+      const bridgeUpLeft: boolean =
         gameBoard.has(toKey({ x: coord.x+1, y: coord.y})) &&
         gameBoard.has(toKey({ x: coord.x-2, y: coord.y+1}));
-      const bridgeUpRight: Boolean =
+      const bridgeUpRight: boolean =
         gameBoard.has(toKey({ x: coord.x-1, y: coord.y})) &&
         gameBoard.has(toKey({ x: coord.x+2, y: coord.y+1}));
 
@@ -389,11 +387,11 @@ export function pointsFromPlay( placedTile: PlacedTile, coord: Coordinate, gameB
     }
   }
   
-  if( madeHex ) {
-    points += 50;
+  if( hexagons > 0 ) {
+    points += 50 * hexagons; // one tile can complete up to 3 hexagons at once
   } else if( madeBridge ) {
     points += 40;
   }
 
-  return [points, madeHex, madeBridge];
+  return [points, hexagons, madeBridge];
 }

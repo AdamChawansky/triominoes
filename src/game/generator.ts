@@ -1,6 +1,6 @@
-import { replayHistory } from "./history";
+import { isGameOver, replayHistory } from "./history";
 import { MAX_DRAW, determineAction } from "./logic";
-import { FirebaseGameData, GameHistory, GameState, NewTile, PlacedTile } from "./types";
+import { Action, COMPUTER_ID, FirebaseGameData, GameHistory, GameState, NewTile, PlacedTile } from "./types";
 
 export function genNewTile(nums: [number, number, number]): NewTile {
   return {
@@ -22,12 +22,12 @@ export function makeNewTiles(): NewTile[] {
     }
   }
 
-  // Shuffle the tiles
-  for(let i=0; i<newTiles.length; i++) {
-    // Pick a random number between 0 and # of newBlocks
-    let shuffle = Math.floor(Math.random() * (newTiles.length));
+  // Shuffle the tiles (Fisher-Yates, so that every order is equally likely)
+  for(let i=newTiles.length-1; i>0; i--) {
+    // Pick a random position from the ones not yet settled, including the current one
+    const shuffle = Math.floor(Math.random() * (i + 1));
     
-    // Swap the current with a random position
+    // Swap the current with that position
     [ newTiles[i], newTiles[shuffle] ] = [ newTiles[shuffle], newTiles[i] ];
   }
 
@@ -85,6 +85,18 @@ export function placedTileToNewTile(placedTile: PlacedTile): NewTile {
   };
 }
 
+// Someone who joined to watch a game in progress takes over a computer's seat when the next one starts
+export function seatPlayers(gameData: FirebaseGameData): FirebaseGameData {
+  return {
+    ...gameData,
+    players: gameData.players.map((player, index) =>
+      player.playerType === 'spectator' && index < gameData.numPlayers
+        ? { ...player, playerType: 'human' }
+        : player
+    ),
+  };
+}
+
 export function initializeNewGameHistory(gameData: FirebaseGameData): GameHistory {
   const numPlayers = gameData.numPlayers;
   const playerNames: string[] = gameData.players.map(player => player.playerName);
@@ -109,7 +121,7 @@ export function initializeNewGameHistory(gameData: FirebaseGameData): GameHistor
       history.actions.push({
         actionType: 'add-player',
         playerName: "Computer " + `${i + 1 - playerNames.length}`,
-        playerID: "null",
+        playerID: COMPUTER_ID,
       });
     }
   }
@@ -149,70 +161,42 @@ export function eraseGameHistory(gameHistory: GameHistory): GameHistory {
   };
 }
 
+// Adds an action, and ends the round if that action finished it
+export function appendAction(gameHistory: GameHistory, action: Action): GameHistory {
+  const actions = [...gameHistory.actions, action];
+  if (action.actionType !== 'end' && isGameOver(replayHistory({ ...gameHistory, actions }))) {
+    actions.push({ actionType: 'end' });
+  }
+  return { ...gameHistory, actions };
+}
+
 export function simulateOneAction(gameHistory: GameHistory): GameHistory {
-  const simulatedHistory: GameHistory = {
-    startingDeck: gameHistory.startingDeck,
-    actions: [...gameHistory.actions],
-  }
-  let gameState: GameState = replayHistory(simulatedHistory);
-
-  let isEmpty: Boolean = false;
-  for (let i=0; i < gameState.hands.length; i++) {
-    if (gameState.hands[i].length === 0) {
-      isEmpty = true;
-    }
+  if (gameHistory.actions[gameHistory.actions.length - 1].actionType === 'end') {
+    return gameHistory;
   }
 
-  if( gameHistory.actions[gameHistory.actions.length - 1].actionType != 'end') {
-    if (isEmpty || (gameState.consecutivePasses === gameState.playerNames.length && gameState.drawPile.length === 0)) {
-      simulatedHistory.actions.push({
-        actionType: 'end',
-      });
-    } else {
-      // Automatically make a play for computer
-      const activePlayerName = gameState.playerNames[gameState.activePlayer];
-      if( activePlayerName.startsWith("Computer") ) {
-        simulatedHistory.actions.push(determineAction(gameState, gameState.activePlayer));
-      } else {
-        // Don't automatically make a play for human. Let them draw up to MAX_DRAW and then pass.
-        if( gameState.tilesDrawnThisTurn < MAX_DRAW && gameState.drawPile.length > 0 ) {
-          simulatedHistory.actions.push({
-            actionType: 'draw',
-            playerIndex: gameState.activePlayer,
-          });
-        } else {
-          simulatedHistory.actions.push({
-            actionType: 'pass',
-            playerIndex: gameState.activePlayer,
-          });
-        }
-      }
-    }
+  const gameState: GameState = replayHistory(gameHistory);
+  const playerIndex = gameState.activePlayer;
+
+  if (isGameOver(gameState)) {
+    return appendAction(gameHistory, { actionType: 'end' });
   }
-  return simulatedHistory;
+  // Automatically make a play for computer
+  if (gameState.isComputer[playerIndex]) {
+    return appendAction(gameHistory, determineAction(gameState, playerIndex));
+  }
+  // Don't automatically make a play for human. Let them draw up to MAX_DRAW and then pass.
+  const canDraw = gameState.tilesDrawnThisTurn < MAX_DRAW && gameState.drawPile.length > 0;
+  return appendAction(gameHistory, { actionType: canDraw ? 'draw' : 'pass', playerIndex });
 }
 
 // Plays out the rest of the game from current point, making every player's moves for them
 export function simulateCompleteGame(gameHistory: GameHistory): GameHistory {
-  const simulatedHistory: GameHistory = {
-    startingDeck: gameHistory.startingDeck,
-    actions: [...gameHistory.actions],
-  }
-  let gameState: GameState = replayHistory(simulatedHistory);
-  let gameOver: Boolean = simulatedHistory.actions[simulatedHistory.actions.length - 1].actionType === 'end';
+  let simulatedHistory = gameHistory;
 
-  while(!gameOver) {
-    simulatedHistory.actions.push(determineAction(gameState, gameState.activePlayer));
-    gameState = replayHistory(simulatedHistory);
-
-    gameOver =
-      gameState.hands.some(hand => hand.length === 0) ||
-      (gameState.consecutivePasses === gameState.playerNames.length && gameState.drawPile.length === 0) ||
-      simulatedHistory.actions.length > 500;
-
-    if(gameOver) {
-      simulatedHistory.actions.push({actionType: 'end'});
-    }
+  while (simulatedHistory.actions[simulatedHistory.actions.length - 1].actionType !== 'end') {
+    const gameState = replayHistory(simulatedHistory);
+    simulatedHistory = appendAction(simulatedHistory, determineAction(gameState, gameState.activePlayer));
   }
 
   return simulatedHistory;

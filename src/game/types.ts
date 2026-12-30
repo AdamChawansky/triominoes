@@ -3,6 +3,9 @@ export const QueryParam = {
   gameID: 'gameID',
 } as const;
 
+// The playerID given to computer players
+export const COMPUTER_ID = 'null';
+
 export interface FirebaseGameData {
   gameID: string;
   numPlayers: number;
@@ -57,6 +60,7 @@ export type PotentialMove = {
 export type GameState = {
   gameBoard: GameBoard;
   playerNames: string[];
+  isComputer: boolean[];
   hands: NewTile[][];
   scores: number[];
   drawPile: NewTile[];
@@ -83,7 +87,7 @@ export type Action =
 export type AddPlayerAction = {
   actionType: 'add-player';
   playerName: string;
-  playerID: string; // the UUID we generate in App.tsx
+  playerID: string; // the UUID we generate in App.tsx, or COMPUTER_ID
 }
 
 export type PlayAction = {
