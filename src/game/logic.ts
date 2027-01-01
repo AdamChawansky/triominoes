@@ -1,5 +1,5 @@
 import { permuteTile } from "./generator";
-import { NewTile, PlacedTile, PlacedTileA, PlacedTileB, Coordinate, GameBoard, PotentialMove, Action, GameState } from "./types";
+import { NewTile, PlacedTile, PlacedTileA, PlacedTileB, Coordinate, GameBoard, PotentialMove, GameState } from "./types";
 import { toCoord, toKey } from "./util";
 
 export const MAX_DRAW = 3;
@@ -254,35 +254,6 @@ export function takeTurn( tilesInHand: NewTile[], drawPile: NewTile[], gameBoard
   }
   return -5 * MAX_DRAW;
 }
-
-export function determineAction( gameState: GameState, playerIndex: number ): Action {
-  let tilesInHand = gameState.hands[playerIndex];
-  let potentialMoves: PotentialMove[] = searchForMoves( tilesInHand, gameState.gameBoard );
-  // FOR LATER: Create heuristics to decide which move to prioritize
-  // FOR LATER: Implement machine learning to determine best move
-
-  if( potentialMoves.length > 0 ) {
-    return {
-      actionType: 'play',
-      playerIndex: playerIndex,
-      tilePlayed: potentialMoves[0].placedTile,
-      coord: potentialMoves[0].coord,
-    };
-  } else {
-    if( gameState.drawPile.length > 0 && gameState.tilesDrawnThisTurn < MAX_DRAW ) {
-      return {
-        actionType: 'draw',
-        playerIndex: playerIndex,
-      };
-    } else {
-      return {
-        actionType: 'pass',
-        playerIndex: playerIndex,
-      };
-    }
-  }
-}
-
 
 // Function to determine points from placing a tile
 // Returns [points, number of hexagons completed, madeBridge]

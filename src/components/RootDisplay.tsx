@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { appendAction, initializeNewGameHistory, seatPlayers, simulateOneAction } from '../game/generator.ts';
+import { DEFAULT_COMPUTER_LEVEL } from '../game/computer.ts';
 import { replayHistory } from '../game/history.ts';
 import { MAX_DRAW, pointsFromPlay } from '../game/logic.ts';
 import { Action, FirebaseGameData, GameHistory, GameState, NewTile } from '../game/types.ts';
 import { CopyToClipboard } from '../online/CopyToClipboard.tsx';
 import { firebaseSaveGameData, firebaseSubscribeGameData } from '../online/firebaseApi.ts';
 import ChatComponent from './ChatComponent.tsx';
+import { ComputerLevelSelect } from './ComputerLevelSelect.tsx';
 import { GameBoardView } from './DisplayGameBoard.tsx';
 import { DisplayHand } from './DisplayHand.tsx';
 import { DisplayGameLog } from './DisplayLog.tsx';
@@ -62,6 +64,11 @@ export function RootDisplay(props: {
 
   // A new game can start while a tile from the last one is still selected, so only use it if it's in hand
   const selectedTile = tileInHand && gameState.hands[playerIndex]?.find(tile => tile.id === tileInHand.id);
+
+  // Between games, anyone with a seat can change how well the computers will play in the next one
+  const canChooseLevel = !gameData.gameInProgress
+    && gameData.players.length < gameData.numPlayers
+    && gameData.players[playerIndex]?.playerType !== 'spectator';
 
   function startNewGame() {    
     const seatedGameData = seatPlayers(gameData);
@@ -278,9 +285,14 @@ export function RootDisplay(props: {
         </div>
       </div>
       <div className="right-container">
-        <DisplayScores
-          gameState={gameState}
-        />
+        <DisplayScores gameState={gameState}>
+          {canChooseLevel && (
+            <ComputerLevelSelect
+              level={gameData.computerLevel ?? DEFAULT_COMPUTER_LEVEL}
+              onChange={computerLevel => firebaseSaveGameData({ ...gameData, computerLevel })}
+            />
+          )}
+        </DisplayScores>
         <DisplayGameLog
           gameState={gameState}
         />

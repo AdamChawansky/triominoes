@@ -14,6 +14,7 @@ function stateWithHands(hands: string[][]): GameState {
     gameBoard: new Map(),
     playerNames: hands.map((_, i) => `P${i}`),
     isComputer: hands.map(() => false),
+    computerLevels: hands.map(() => undefined),
     hands: hands.map(hand => hand.map(tile)),
     scores: hands.map(() => 0),
     drawPile: [],

@@ -1,5 +1,6 @@
+import { DEFAULT_COMPUTER_LEVEL, determineAction } from "./computer";
 import { isGameOver, replayHistory } from "./history";
-import { MAX_DRAW, determineAction } from "./logic";
+import { MAX_DRAW } from "./logic";
 import { Action, COMPUTER_ID, FirebaseGameData, GameHistory, GameState, NewTile, PlacedTile } from "./types";
 
 export function genNewTile(nums: [number, number, number]): NewTile {
@@ -122,6 +123,7 @@ export function initializeNewGameHistory(gameData: FirebaseGameData): GameHistor
         actionType: 'add-player',
         playerName: "Computer " + `${i + 1 - playerNames.length}`,
         playerID: COMPUTER_ID,
+        computerLevel: gameData.computerLevel ?? DEFAULT_COMPUTER_LEVEL,
       });
     }
   }
