@@ -16,7 +16,7 @@
   grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); */
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) {
   .player-hand {
     width: 90%;
     min-height: 55px;
